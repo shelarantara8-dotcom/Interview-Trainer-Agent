@@ -83,19 +83,52 @@ LANGUAGE_CONFIG = {
     },
 }
 
-# --- Custom Modern Color Palette & Styling ---
+# --- Custom Modern Color Palette & High-Contrast Text Styling ---
 st.markdown(
     """
     <style>
+    /* Main canvas & default dark text */
     .stApp {
         background: linear-gradient(180deg, #F8FAFC 0%, #EEF2FF 100%);
-        color: #0F172A;
+        color: #0F172A !important;
+    }
+    .stApp p,
+    .stApp span,
+    .stApp label,
+    .stApp div,
+    .stApp h1,
+    .stApp h2,
+    .stApp h3,
+    .stApp h4,
+    [data-testid="stMarkdownContainer"] p,
+    [data-testid="stMarkdownContainer"] li,
+    [data-testid="stWidgetLabel"] label,
+    [data-testid="stWidgetLabel"] p,
+    [data-testid="stChatMessage"] p,
+    [data-testid="stChatMessage"] span,
+    [data-testid="stChatMessage"] div {
+        color: #0F172A !important;
     }
 
+    /* Keep hero banner text crisp white */
+    .hero-card,
+    .hero-card h1,
+    .hero-card p,
+    .hero-card span {
+        color: #FFFFFF !important;
+    }
+
+    /* Keep dark sidebar text crisp light */
     [data-testid="stSidebar"] {
         background: linear-gradient(180deg, #0F172A 0%, #1E1B4B 100%);
     }
-    [data-testid="stSidebar"] * {
+    [data-testid="stSidebar"] p,
+    [data-testid="stSidebar"] span,
+    [data-testid="stSidebar"] label,
+    [data-testid="stSidebar"] div,
+    [data-testid="stSidebar"] h1,
+    [data-testid="stSidebar"] h2,
+    [data-testid="stSidebar"] h3 {
         color: #F8FAFC !important;
     }
     [data-testid="stSidebar"] input,
@@ -123,7 +156,6 @@ st.markdown(
         background: linear-gradient(135deg, #1E1B4B 0%, #3730A3 55%, #0D9488 100%);
         padding: 1.4rem 1.8rem;
         border-radius: 16px;
-        color: #FFFFFF;
         margin-bottom: 1rem;
         box-shadow: 0 10px 25px -5px rgba(30, 27, 75, 0.25);
     }
@@ -131,12 +163,10 @@ st.markdown(
         margin: 0;
         font-size: 1.85rem;
         font-weight: 700;
-        color: #FFFFFF;
     }
     .hero-card p {
         margin: 0.35rem 0 0 0;
         font-size: 0.96rem;
-        color: #E0E7FF;
     }
     .badge-pill {
         display: inline-block;
@@ -148,7 +178,6 @@ st.markdown(
         font-weight: 600;
         margin-right: 0.4rem;
         margin-top: 0.55rem;
-        color: #FFFFFF;
     }
 
     .stat-box {
@@ -163,13 +192,13 @@ st.markdown(
         font-size: 0.74rem;
         text-transform: uppercase;
         letter-spacing: 0.04em;
-        color: #64748B;
+        color: #64748B !important;
         font-weight: 600;
     }
     .stat-value {
         font-size: 1.02rem;
         font-weight: 700;
-        color: #1E1B4B;
+        color: #1E1B4B !important;
         margin-top: 0.15rem;
     }
 
@@ -187,14 +216,14 @@ st.markdown(
         border-radius: 10px;
         border: 1px solid #C7D2FE;
         background-color: #FFFFFF;
-        color: #312E81;
+        color: #312E81 !important;
         font-weight: 600;
         transition: all 0.15s ease;
     }
     div.stButton > button:hover {
         border-color: #4F46E5;
         background-color: #EEF2FF;
-        color: #1E1B4B;
+        color: #1E1B4B !important;
     }
     </style>
     """,
@@ -243,7 +272,6 @@ def transcribe_audio(audio_file, stt_lang_code: str) -> str:
 def text_to_speech_bytes(text: str, tts_lang: str, tts_tld: str) -> bytes:
     """Convert AI response into fast MP3 audio using Indian accent / selected regional language."""
     clean_text = text.replace("*", "").replace("#", "").replace("`", "").strip()
-    # Keep spoken audio concise (~450 chars) so voice plays within 1-2 seconds
     snippet = clean_text[:450]
     last_stop = max(
         snippet.rfind(". "),
@@ -302,7 +330,6 @@ def ask_interview_agent(user_message: str, full_context: str, lang_instruction: 
     if st.session_state.get("wxo_thread_id"):
         headers["X-IBM-THREAD-ID"] = st.session_state["wxo_thread_id"]
 
-    # Always enforce language + concise response speed on every turn
     speed_and_lang_rule = (
         f"[Language Rule: {lang_instruction} Keep your response clear, structured, and concise "
         f"(under 130 words unless detailed code/explanation is asked).]"
