@@ -1,7 +1,9 @@
 import io
 import time
 import requests
+import speech_recognition as sr
 import streamlit as st
+from gtts import gTTS
 from pypdf import PdfReader
 
 st.set_page_config(
@@ -15,13 +17,11 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    /* Main canvas & typography */
     .stApp {
         background: linear-gradient(180deg, #F8FAFC 0%, #EEF2FF 100%);
         color: #0F172A;
     }
 
-    /* Dark slate-indigo sidebar */
     [data-testid="stSidebar"] {
         background: linear-gradient(180deg, #0F172A 0%, #1E1B4B 100%);
     }
@@ -49,7 +49,6 @@ st.markdown(
         font-weight: 600 !important;
     }
 
-    /* Hero banner card */
     .hero-card {
         background: linear-gradient(135deg, #1E1B4B 0%, #3730A3 55%, #0D9488 100%);
         padding: 1.5rem 2rem;
@@ -82,7 +81,6 @@ st.markdown(
         color: #FFFFFF;
     }
 
-    /* Stat cards */
     .stat-box {
         background: #FFFFFF;
         border: 1px solid #E2E8F0;
@@ -105,7 +103,16 @@ st.markdown(
         margin-top: 0.15rem;
     }
 
-    /* Quick action buttons */
+    .voice-panel {
+        background: #FFFFFF;
+        border: 1px solid #CBD5E1;
+        border-top: 4px solid #0D9488;
+        border-radius: 14px;
+        padding: 1rem 1.2rem;
+        margin-bottom: 1rem;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    }
+
     div.stButton > button {
         border-radius: 10px;
         border: 1px solid #C7D2FE;
@@ -154,6 +161,25 @@ def extract_resume_text(uploaded_file) -> str:
         return f"[Could not parse resume file: {exc}]"
 
 
+def transcribe_audio(audio_file) -> str:
+    """Convert recorded WAV audio from st.audio_input into text."""
+    recognizer = sr.Recognizer()
+    audio_file.seek(0)
+    with sr.AudioFile(audio_file) as source:
+        audio_data = recognizer.record(source)
+    return recognizer.recognize_google(audio_data)
+
+
+def text_to_speech_bytes(text: str) -> bytes:
+    """Convert AI response text into MP3 audio bytes for st.audio."""
+    clean_text = text.replace("*", "").replace("#", "").replace("`", "")[:1200]
+    mp3_fp = io.BytesIO()
+    tts = gTTS(text=clean_text, lang="en")
+    tts.write_to_fp(mp3_fp)
+    mp3_fp.seek(0)
+    return mp3_fp.read()
+
+
 def get_iam_token(api_key: str) -> str:
     """Exchange IBM Cloud IAM API key for a bearer token and cache in session_state."""
     now = time.time()
@@ -190,13 +216,11 @@ def ask_interview_agent(user_message: str, full_context: str) -> str:
         "Content-Type": "application/json",
         "Accept": "application/json",
     }
-    # Only attach X-IBM-ENVIRONMENT-ID if a valid 32-36 char UUID is provided
     if len(ENV_ID) >= 32:
         headers["X-IBM-ENVIRONMENT-ID"] = ENV_ID
     if st.session_state.get("wxo_thread_id"):
         headers["X-IBM-THREAD-ID"] = st.session_state["wxo_thread_id"]
 
-    # Inject candidate profile, resume, and JD on the first turn of the thread
     if not st.session_state.get("wxo_thread_id"):
         content = f"{full_context}\n\nCandidate Message: {user_message}"
     else:
@@ -261,9 +285,10 @@ with st.sidebar:
     if st.button("🔄 Start New Interview Session", use_container_width=True):
         st.session_state["messages"] = []
         st.session_state.pop("wxo_thread_id", None)
+        st.session_state.pop("last_processed_mic", None)
+        st.session_state.pop("latest_ai_audio", None)
         st.rerun()
 
-# Build rich context string for the first turn
 context_parts = [
     f"Target Role: {target_role}",
     f"Experience Level: {experience_level}",
@@ -281,7 +306,7 @@ st.markdown(
     f"""
     <div class="hero-card">
         <h1>AI Interview Trainer Studio</h1>
-        <p>Personalized mock interviews, resume-grounded questioning, and structured STAR & technical coaching.</p>
+        <p>Voice + chat mock interviews, resume-grounded questioning, and structured STAR & technical coaching.</p>
         <span class="badge-pill">Role: {target_role}</span>
         <span class="badge-pill">Round: {interview_type}</span>
         <span class="badge-pill">Difficulty: {difficulty}</span>
@@ -300,7 +325,7 @@ with st.expander("🛡️ AI Ethics, Privacy & Responsible AI Notice", expanded=
         "represent automated hiring decisions. Please avoid uploading government IDs, passwords, or confidential records."
     )
 
-# --- Live Session Metrics ---
+# --- Session State Initialization ---
 if "messages" not in st.session_state:
     st.session_state["messages"] = [
         {
@@ -308,11 +333,12 @@ if "messages" not in st.session_state:
             "content": (
                 f"Welcome! I am ready to coach you for **{target_role}** ({experience_level} — "
                 f"**{interview_type}**, **{difficulty}** difficulty). "
-                "Upload your resume in the sidebar if you'd like resume-based questions, or click a quick-start button below!"
+                "Use the microphone above or type below to begin!"
             ),
         }
     ]
 
+# --- Live Session Metrics ---
 user_turns = sum(1 for m in st.session_state["messages"] if m["role"] == "user")
 col1, col2, col3, col4 = st.columns(4)
 with col1:
@@ -342,6 +368,7 @@ with col4:
         use_container_width=True,
     )
 
+# --- Quick Coaching Actions ---
 st.markdown("#### Quick Coaching Actions")
 qa1, qa2, qa3, qa4 = st.columns(4)
 quick_prompt = None
@@ -358,6 +385,29 @@ with qa4:
     if st.button("⏭️ Next Question", use_container_width=True):
         quick_prompt = "Move on to the next interview question and gradually increase the depth."
 
+# --- Voice Mode Controls (Speak with Mic + AI Voice Reply) ---
+st.markdown('<div class="voice-panel">', unsafe_allow_html=True)
+v_col1, v_col2 = st.columns([2, 1])
+with v_col1:
+    mic_audio = st.audio_input("🎤 Speak Your Answer (Microphone)")
+with v_col2:
+    st.markdown("**🔊 AI Voice Output**")
+    voice_enabled = st.toggle("Speak AI replies out loud", value=True)
+    if st.session_state.get("latest_ai_audio") and voice_enabled:
+        st.audio(st.session_state["latest_ai_audio"], format="audio/mp3", autoplay=True)
+st.markdown("</div>", unsafe_allow_html=True)
+
+voice_prompt = None
+if mic_audio is not None:
+    mic_bytes = mic_audio.getvalue()
+    if mic_bytes and mic_bytes != st.session_state.get("last_processed_mic"):
+        st.session_state["last_processed_mic"] = mic_bytes
+        try:
+            voice_prompt = transcribe_audio(mic_audio)
+            st.info(f"🎙️ Transcribed speech: *{voice_prompt}*")
+        except Exception as exc:
+            st.warning(f"Could not transcribe audio clearly ({exc}). Please try again or type your answer.")
+
 st.markdown("---")
 
 # --- Chat History Display ---
@@ -366,9 +416,9 @@ for msg in st.session_state["messages"]:
     with st.chat_message(msg["role"], avatar=avatar):
         st.markdown(msg["content"])
 
-# --- Handle Input from Quick Buttons or Chat Box ---
+# --- Handle Input from Voice, Quick Buttons, or Chat Box ---
 typed_prompt = st.chat_input("Type your interview answer, or ask for feedback...")
-active_prompt = quick_prompt or typed_prompt
+active_prompt = voice_prompt or quick_prompt or typed_prompt
 
 if active_prompt:
     st.session_state["messages"].append({"role": "user", "content": active_prompt})
@@ -379,6 +429,11 @@ if active_prompt:
         with st.spinner("Analyzing your response & preparing feedback..."):
             try:
                 reply = ask_interview_agent(active_prompt, full_candidate_context)
+                if voice_enabled and reply and not reply.startswith("**API Error"):
+                    try:
+                        st.session_state["latest_ai_audio"] = text_to_speech_bytes(reply)
+                    except Exception:
+                        st.session_state.pop("latest_ai_audio", None)
             except requests.HTTPError as e:
                 err_text = e.response.text if e.response is not None else str(e)
                 reply = f"**API Error ({e.response.status_code if e.response else 'HTTP'}):** {err_text}"
@@ -387,5 +442,5 @@ if active_prompt:
         st.markdown(reply)
 
     st.session_state["messages"].append({"role": "assistant", "content": reply})
-    if quick_prompt:
+    if voice_prompt or quick_prompt:
         st.rerun()
