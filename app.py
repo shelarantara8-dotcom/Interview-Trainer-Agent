@@ -13,6 +13,76 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+# --- Supported Languages (Indian Accent + Regional & Global Languages) ---
+LANGUAGE_CONFIG = {
+    "English (Indian Accent)": {
+        "stt": "en-IN",
+        "tts_lang": "en",
+        "tts_tld": "co.in",
+        "instruction": "Respond clearly in English.",
+    },
+    "Hindi (हिंदी)": {
+        "stt": "hi-IN",
+        "tts_lang": "hi",
+        "tts_tld": "co.in",
+        "instruction": "Respond completely in natural, professional Hindi (Devanagari script). Keep technical interview terms understandable.",
+    },
+    "Marathi (मराठी)": {
+        "stt": "mr-IN",
+        "tts_lang": "mr",
+        "tts_tld": "co.in",
+        "instruction": "Respond completely in natural, professional Marathi (Devanagari script). Keep technical interview terms understandable.",
+    },
+    "Tamil (தமிழ்)": {
+        "stt": "ta-IN",
+        "tts_lang": "ta",
+        "tts_tld": "co.in",
+        "instruction": "Respond completely in natural, professional Tamil.",
+    },
+    "Telugu (తెలుగు)": {
+        "stt": "te-IN",
+        "tts_lang": "te",
+        "tts_tld": "co.in",
+        "instruction": "Respond completely in natural, professional Telugu.",
+    },
+    "Bengali (বাংলা)": {
+        "stt": "bn-IN",
+        "tts_lang": "bn",
+        "tts_tld": "co.in",
+        "instruction": "Respond completely in natural, professional Bengali.",
+    },
+    "Gujarati (ગુજરાતી)": {
+        "stt": "gu-IN",
+        "tts_lang": "gu",
+        "tts_tld": "co.in",
+        "instruction": "Respond completely in natural, professional Gujarati.",
+    },
+    "Kannada (ಕನ್ನಡ)": {
+        "stt": "kn-IN",
+        "tts_lang": "kn",
+        "tts_tld": "co.in",
+        "instruction": "Respond completely in natural, professional Kannada.",
+    },
+    "Malayalam (മലയാളം)": {
+        "stt": "ml-IN",
+        "tts_lang": "ml",
+        "tts_tld": "co.in",
+        "instruction": "Respond completely in natural, professional Malayalam.",
+    },
+    "Punjabi (ਪੰਜਾਬੀ)": {
+        "stt": "pa-IN",
+        "tts_lang": "pa",
+        "tts_tld": "co.in",
+        "instruction": "Respond completely in natural, professional Punjabi.",
+    },
+    "Any Language (Auto-Match User)": {
+        "stt": "en-IN",
+        "tts_lang": "en",
+        "tts_tld": "co.in",
+        "instruction": "Detect the exact language the candidate writes or speaks in and reply in that same language.",
+    },
+}
+
 # --- Custom Modern Color Palette & Styling ---
 st.markdown(
     """
@@ -51,7 +121,7 @@ st.markdown(
 
     .hero-card {
         background: linear-gradient(135deg, #1E1B4B 0%, #3730A3 55%, #0D9488 100%);
-        padding: 1.5rem 2rem;
+        padding: 1.4rem 1.8rem;
         border-radius: 16px;
         color: #FFFFFF;
         margin-bottom: 1rem;
@@ -59,13 +129,13 @@ st.markdown(
     }
     .hero-card h1 {
         margin: 0;
-        font-size: 1.9rem;
+        font-size: 1.85rem;
         font-weight: 700;
         color: #FFFFFF;
     }
     .hero-card p {
-        margin: 0.4rem 0 0 0;
-        font-size: 0.98rem;
+        margin: 0.35rem 0 0 0;
+        font-size: 0.96rem;
         color: #E0E7FF;
     }
     .badge-pill {
@@ -77,7 +147,7 @@ st.markdown(
         font-size: 0.78rem;
         font-weight: 600;
         margin-right: 0.4rem;
-        margin-top: 0.6rem;
+        margin-top: 0.55rem;
         color: #FFFFFF;
     }
 
@@ -86,18 +156,18 @@ st.markdown(
         border: 1px solid #E2E8F0;
         border-left: 4px solid #4F46E5;
         border-radius: 12px;
-        padding: 0.8rem 1rem;
+        padding: 0.75rem 1rem;
         box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     }
     .stat-label {
-        font-size: 0.75rem;
+        font-size: 0.74rem;
         text-transform: uppercase;
         letter-spacing: 0.04em;
         color: #64748B;
         font-weight: 600;
     }
     .stat-value {
-        font-size: 1.05rem;
+        font-size: 1.02rem;
         font-weight: 700;
         color: #1E1B4B;
         margin-top: 0.15rem;
@@ -108,7 +178,7 @@ st.markdown(
         border: 1px solid #CBD5E1;
         border-top: 4px solid #0D9488;
         border-radius: 14px;
-        padding: 1rem 1.2rem;
+        padding: 0.9rem 1.2rem;
         margin-bottom: 1rem;
         box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
     }
@@ -148,33 +218,44 @@ ENV_ID = st.secrets.get("WXO_ENV_ID", "").strip()
 
 
 def extract_resume_text(uploaded_file) -> str:
-    """Extract clean text from an uploaded PDF or TXT resume."""
+    """Extract clean text from an uploaded PDF or TXT resume (trimmed for fast latency)."""
     if uploaded_file is None:
         return ""
     try:
         if uploaded_file.name.lower().endswith(".pdf"):
             reader = PdfReader(io.BytesIO(uploaded_file.getvalue()))
             pages = [page.extract_text() or "" for page in reader.pages]
-            return "\n".join(pages).strip()[:6000]
-        return uploaded_file.getvalue().decode("utf-8", errors="ignore").strip()[:6000]
+            return "\n".join(pages).strip()[:2800]
+        return uploaded_file.getvalue().decode("utf-8", errors="ignore").strip()[:2800]
     except Exception as exc:
         return f"[Could not parse resume file: {exc}]"
 
 
-def transcribe_audio(audio_file) -> str:
-    """Convert recorded WAV audio from st.audio_input into text."""
+def transcribe_audio(audio_file, stt_lang_code: str) -> str:
+    """Convert recorded WAV audio from st.audio_input into text in the selected language."""
     recognizer = sr.Recognizer()
     audio_file.seek(0)
     with sr.AudioFile(audio_file) as source:
         audio_data = recognizer.record(source)
-    return recognizer.recognize_google(audio_data)
+    return recognizer.recognize_google(audio_data, language=stt_lang_code)
 
 
-def text_to_speech_bytes(text: str) -> bytes:
-    """Convert AI response text into MP3 audio bytes for st.audio."""
-    clean_text = text.replace("*", "").replace("#", "").replace("`", "")[:1200]
+def text_to_speech_bytes(text: str, tts_lang: str, tts_tld: str) -> bytes:
+    """Convert AI response into fast MP3 audio using Indian accent / selected regional language."""
+    clean_text = text.replace("*", "").replace("#", "").replace("`", "").strip()
+    # Keep spoken audio concise (~450 chars) so voice plays within 1-2 seconds
+    snippet = clean_text[:450]
+    last_stop = max(
+        snippet.rfind(". "),
+        snippet.rfind("? "),
+        snippet.rfind("! "),
+        snippet.rfind("। "),
+    )
+    if last_stop > 120:
+        snippet = snippet[: last_stop + 1]
+
     mp3_fp = io.BytesIO()
-    tts = gTTS(text=clean_text, lang="en")
+    tts = gTTS(text=snippet or clean_text[:200], lang=tts_lang, tld=tts_tld, slow=False)
     tts.write_to_fp(mp3_fp)
     mp3_fp.seek(0)
     return mp3_fp.read()
@@ -197,7 +278,7 @@ def get_iam_token(api_key: str) -> str:
             "grant_type": "urn:ibm:params:oauth:grant-type:apikey",
             "apikey": api_key,
         },
-        timeout=30,
+        timeout=20,
     )
     resp.raise_for_status()
     token_data = resp.json()
@@ -206,8 +287,8 @@ def get_iam_token(api_key: str) -> str:
     return st.session_state["iam_token"]
 
 
-def ask_interview_agent(user_message: str, full_context: str) -> str:
-    """Send a chat completion request to the deployed watsonx Orchestrate agent."""
+def ask_interview_agent(user_message: str, full_context: str, lang_instruction: str) -> str:
+    """Send a fast chat completion request to the deployed watsonx Orchestrate agent."""
     token = get_iam_token(API_KEY)
     url = f"{INSTANCE_URL}/v1/orchestrate/{AGENT_ID}/chat/completions"
 
@@ -221,17 +302,23 @@ def ask_interview_agent(user_message: str, full_context: str) -> str:
     if st.session_state.get("wxo_thread_id"):
         headers["X-IBM-THREAD-ID"] = st.session_state["wxo_thread_id"]
 
+    # Always enforce language + concise response speed on every turn
+    speed_and_lang_rule = (
+        f"[Language Rule: {lang_instruction} Keep your response clear, structured, and concise "
+        f"(under 130 words unless detailed code/explanation is asked).]"
+    )
+
     if not st.session_state.get("wxo_thread_id"):
-        content = f"{full_context}\n\nCandidate Message: {user_message}"
+        content = f"{full_context}\n{speed_and_lang_rule}\n\nCandidate Message: {user_message}"
     else:
-        content = user_message
+        content = f"{speed_and_lang_rule}\n\n{user_message}"
 
     payload = {
         "messages": [{"role": "user", "content": content}],
         "stream": False,
     }
 
-    resp = requests.post(url, headers=headers, json=payload, timeout=90)
+    resp = requests.post(url, headers=headers, json=payload, timeout=45)
     resp.raise_for_status()
     data = resp.json()
 
@@ -244,9 +331,17 @@ def ask_interview_agent(user_message: str, full_context: str) -> str:
     return str(data)
 
 
-# --- Sidebar: Candidate Setup, Resume Upload & JD ---
+# --- Sidebar: Candidate Setup, Language & Resume ---
 with st.sidebar:
     st.markdown("## 🎯 Candidate Setup")
+    selected_language = st.selectbox(
+        "🌐 Interview & Voice Language",
+        list(LANGUAGE_CONFIG.keys()),
+        index=0,
+        help="Switch anytime between Indian English, Hindi, Marathi, or any other language.",
+    )
+    lang_settings = LANGUAGE_CONFIG[selected_language]
+
     target_role = st.text_input("Target Role", value="Data Analyst / Software Developer")
     experience_level = st.selectbox(
         "Experience Level",
@@ -269,7 +364,6 @@ with st.sidebar:
     uploaded_resume = st.file_uploader(
         "Upload Resume (PDF or TXT)",
         type=["pdf", "txt"],
-        help="Your agent will ask personalized questions based on your skills and projects.",
     )
     resume_text = extract_resume_text(uploaded_resume)
     if uploaded_resume and resume_text:
@@ -277,8 +371,8 @@ with st.sidebar:
 
     job_description = st.text_area(
         "Paste Job Description (Optional)",
-        height=110,
-        placeholder="Paste key skills or job requirements here to tailor questions...",
+        height=95,
+        placeholder="Paste key skills or job requirements here...",
     )
 
     st.markdown("---")
@@ -298,7 +392,7 @@ context_parts = [
 if resume_text:
     context_parts.append(f"Candidate Resume:\n{resume_text}")
 if job_description.strip():
-    context_parts.append(f"Target Job Description:\n{job_description.strip()[:3000]}")
+    context_parts.append(f"Target Job Description:\n{job_description.strip()[:1500]}")
 full_candidate_context = "\n".join(context_parts)
 
 # --- Hero Header ---
@@ -306,18 +400,18 @@ st.markdown(
     f"""
     <div class="hero-card">
         <h1>AI Interview Trainer Studio</h1>
-        <p>Voice + chat mock interviews, resume-grounded questioning, and structured STAR & technical coaching.</p>
+        <p>Multilingual Indian-accent voice & chat coaching, resume-grounded questions, and instant feedback.</p>
+        <span class="badge-pill">🌐 {selected_language}</span>
         <span class="badge-pill">Role: {target_role}</span>
         <span class="badge-pill">Round: {interview_type}</span>
         <span class="badge-pill">Difficulty: {difficulty}</span>
-        <span class="badge-pill">{'Resume Attached ✅' if resume_text else 'No Resume Uploaded'}</span>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
 # --- AI Ethics & Responsible AI First-Page Notice ---
-with st.expander("🛡️ AI Ethics, Privacy & Responsible AI Notice", expanded=True):
+with st.expander("🛡️ AI Ethics, Privacy & Responsible AI Notice", expanded=False):
     st.info(
         "**Transparency & Responsible AI:** This Interview Trainer is powered by generative AI and "
         "Retrieval-Augmented Generation (RAG) on IBM watsonx Orchestrate. Questions and feedback are "
@@ -331,9 +425,8 @@ if "messages" not in st.session_state:
         {
             "role": "assistant",
             "content": (
-                f"Welcome! I am ready to coach you for **{target_role}** ({experience_level} — "
-                f"**{interview_type}**, **{difficulty}** difficulty). "
-                "Use the microphone above or type below to begin!"
+                f"Namaste! I am ready to coach you for **{target_role}** ({experience_level} — "
+                f"**{interview_type}**). Switch languages anytime in the sidebar, speak into the mic, or type below!"
             ),
         }
     ]
@@ -348,12 +441,12 @@ with col1:
     )
 with col2:
     st.markdown(
-        f'<div class="stat-box"><div class="stat-label">Resume Status</div><div class="stat-value">{"Active" if resume_text else "Optional"}</div></div>',
+        f'<div class="stat-box"><div class="stat-label">Active Language</div><div class="stat-value">{selected_language.split(" ")[0]}</div></div>',
         unsafe_allow_html=True,
     )
 with col3:
     st.markdown(
-        f'<div class="stat-box"><div class="stat-label">JD Matching</div><div class="stat-value">{"Enabled" if job_description.strip() else "General"}</div></div>',
+        f'<div class="stat-box"><div class="stat-label">Resume Status</div><div class="stat-value">{"Active" if resume_text else "Optional"}</div></div>',
         unsafe_allow_html=True,
     )
 with col4:
@@ -377,21 +470,30 @@ with qa1:
         quick_prompt = "Start the mock interview now with Question 1 tailored to my profile and resume."
 with qa2:
     if st.button("💡 Give Me a Hint", use_container_width=True):
-        quick_prompt = "Can you give me a structured hint or framework to answer the last question without giving away the full answer?"
+        quick_prompt = "Give me a short hint or framework to answer the last question without giving the full answer."
 with qa3:
     if st.button("📊 Score My Last Answer", use_container_width=True):
-        quick_prompt = "Please score my previous answer out of 10, highlight strengths, point out gaps, and show an ideal sample response."
+        quick_prompt = "Score my previous answer out of 10, state 2 strengths, 2 improvements, and a brief ideal answer."
 with qa4:
     if st.button("⏭️ Next Question", use_container_width=True):
-        quick_prompt = "Move on to the next interview question and gradually increase the depth."
+        quick_prompt = "Move on to the next interview question."
 
-# --- Voice Mode Controls (Speak with Mic + AI Voice Reply) ---
+# --- Voice Mode Controls (Indian Accent + Multilingual Mic & AI Voice) ---
 st.markdown('<div class="voice-panel">', unsafe_allow_html=True)
-v_col1, v_col2 = st.columns([2, 1])
+v_col1, v_col2, v_col3 = st.columns([1.4, 1.8, 1.3])
 with v_col1:
-    mic_audio = st.audio_input("🎤 Speak Your Answer (Microphone)")
+    quick_lang = st.selectbox(
+        "Quick Switch Language",
+        list(LANGUAGE_CONFIG.keys()),
+        index=list(LANGUAGE_CONFIG.keys()).index(selected_language),
+        key="quick_lang_box",
+    )
+    if quick_lang != selected_language:
+        lang_settings = LANGUAGE_CONFIG[quick_lang]
 with v_col2:
-    st.markdown("**🔊 AI Voice Output**")
+    mic_audio = st.audio_input(f"🎤 Speak in {quick_lang.split(' ')[0]} (Click ■ when done)")
+with v_col3:
+    st.markdown("**🔊 AI Voice (Indian Accent)**")
     voice_enabled = st.toggle("Speak AI replies out loud", value=True)
     if st.session_state.get("latest_ai_audio") and voice_enabled:
         st.audio(st.session_state["latest_ai_audio"], format="audio/mp3", autoplay=True)
@@ -403,10 +505,12 @@ if mic_audio is not None:
     if mic_bytes and mic_bytes != st.session_state.get("last_processed_mic"):
         st.session_state["last_processed_mic"] = mic_bytes
         try:
-            voice_prompt = transcribe_audio(mic_audio)
-            st.info(f"🎙️ Transcribed speech: *{voice_prompt}*")
+            voice_prompt = transcribe_audio(mic_audio, lang_settings["stt"])
+            st.success(f"🎙️ Heard ({quick_lang.split(' ')[0]}): *{voice_prompt}*")
+        except sr.UnknownValueError:
+            st.warning("Could not hear clearly. Speak closer to the mic and click ■ to stop.")
         except Exception as exc:
-            st.warning(f"Could not transcribe audio clearly ({exc}). Please try again or type your answer.")
+            st.error(f"Speech recognition error: {exc}")
 
 st.markdown("---")
 
@@ -417,7 +521,7 @@ for msg in st.session_state["messages"]:
         st.markdown(msg["content"])
 
 # --- Handle Input from Voice, Quick Buttons, or Chat Box ---
-typed_prompt = st.chat_input("Type your interview answer, or ask for feedback...")
+typed_prompt = st.chat_input(f"Type or speak in {quick_lang}...")
 active_prompt = voice_prompt or quick_prompt or typed_prompt
 
 if active_prompt:
@@ -426,14 +530,23 @@ if active_prompt:
         st.markdown(active_prompt)
 
     with st.chat_message("assistant", avatar="🎯"):
-        with st.spinner("Analyzing your response & preparing feedback..."):
+        with st.spinner("Thinking..."):
             try:
-                reply = ask_interview_agent(active_prompt, full_candidate_context)
+                reply = ask_interview_agent(
+                    active_prompt,
+                    full_candidate_context,
+                    lang_settings["instruction"],
+                )
                 if voice_enabled and reply and not reply.startswith("**API Error"):
                     try:
-                        st.session_state["latest_ai_audio"] = text_to_speech_bytes(reply)
-                    except Exception:
+                        st.session_state["latest_ai_audio"] = text_to_speech_bytes(
+                            reply,
+                            lang_settings["tts_lang"],
+                            lang_settings["tts_tld"],
+                        )
+                    except Exception as tts_exc:
                         st.session_state.pop("latest_ai_audio", None)
+                        st.toast(f"Voice audio notice: {tts_exc}")
             except requests.HTTPError as e:
                 err_text = e.response.text if e.response is not None else str(e)
                 reply = f"**API Error ({e.response.status_code if e.response else 'HTTP'}):** {err_text}"
