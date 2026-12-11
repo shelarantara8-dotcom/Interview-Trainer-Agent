@@ -68,7 +68,7 @@ def ask_interview_agent(user_message: str, profile_context: str) -> str:
         "Authorization": f"Bearer {token}",
         "Content-Type": "application/json",
         "Accept": "application/json",
-        "X-IBM-ENVIRONMENT-ID": "live",
+        
     }
     if st.session_state.get("wxo_thread_id"):
         headers["X-IBM-THREAD-ID"] = st.session_state["wxo_thread_id"]
